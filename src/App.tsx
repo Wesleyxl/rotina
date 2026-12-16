@@ -1,7 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import AppLayout from './layouts/AppLayout.tsx'
+import ApplicationPage from './pages/configs/application/index.tsx'
 import CategoryPage from './pages/configs/category/index.tsx'
-import ProfilePage from './pages/configs/profile/index.tsx'
 import HabitsPage from './pages/habits/index.tsx'
 import MonthPage from './pages/home/month/index.tsx'
 import TodayPage from './pages/home/today/index.tsx'
@@ -22,7 +22,7 @@ function App() {
           <Route path="rotinas" element={<FoodPage />} />
           <Route path="rotinas/treino" element={<TrainingPage />} />
           <Route path="rotinas/caminhada" element={<WalkPage />} />
-          <Route path="configuracao" element={<ProfilePage />} />
+          <Route path="configuracao" element={<ApplicationPage />} />
           <Route path="configuracao/categorias" element={<CategoryPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
