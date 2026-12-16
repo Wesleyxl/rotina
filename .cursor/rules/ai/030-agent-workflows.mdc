@@ -1,0 +1,73 @@
+---
+description: Padrões de fluxo de trabalho de agentes — explorar, planejar, implementar, verificar
+globs: ['**/*']
+alwaysApply: false
+---
+
+# Padrões de Fluxo de Trabalho de Agentes
+
+## Objetivo
+
+Procedimentos operacionais padrão para tarefas de agentes de IA que envolvem múltiplas etapas.
+
+## Padrão: Explorar → Planejar → Implementar → Verificar
+
+### 1. Explorar (apenas leitura)
+
+- Mapear arquivos afetados e padrões existentes.
+- Identificar testes, contratos e especificações.
+- Resultado: descobertas resumidas; nenhum código é gerado nesta etapa.
+
+### 2. Planejar
+
+- Listar as etapas, incluindo os caminhos dos arquivos.
+- Apontar riscos, premissas e alterações que quebrem a compatibilidade (_breaking changes_).
+- Aguardar aprovação caso o escopo seja amplo.
+
+### 3. Implementar
+
+- Começar pela menor fatia vertical (_vertical slice_) possível.
+- Seguir rigorosamente as convenções do projeto.
+- Garantir que cada _commit_ trate de apenas um aspecto/responsabilidade.
+
+### 4. Verificar
+
+- Executar testes relevantes e ferramentas de análise estática (_lint_).
+- Incluir etapas de teste manual na descrição do _Pull Request_ (PR).
+- Atualizar o status da especificação para `concluído` (_done_).
+
+## Padrão: Investigação de Erros (_Bugs_)
+
+```
+Reproduzir → Isolar → Identificar causa raiz → Corrigir + adicionar teste de regressão → Verificar se não houve regressões
+```
+
+- Priorizar evidências em tempo de execução (logs, testes que falham) em vez de suposições.
+- Não corrigir apenas os sintomas em camadas não relacionadas ao problema.
+
+## Padrão: Refatoração
+
+- Garantir, primeiramente, a cobertura de testes sobre o comportamento existente.
+- Realizar renomeações ou movimentações de arquivos em um _commit_ separado de alterações de comportamento.
+- Não combinar refatoração com a implementação de novas funcionalidades no mesmo PR, a menos que sejam alterações muito pequenas.
+
+## Uso de Subagentes
+
+Utilize a exploração focada para:
+
+- Bases de código extensas e desconhecidas.
+- Investigação paralela de _frontend_ e _backend_.
+
+Sintetize os resultados; não apresente logs brutos de exploração diretamente ao usuário.
+
+## Modelo de Tarefa
+
+Para tarefas complexas de agentes, utilize o arquivo `templates/agent-task.template.md`.
+
+## Condições de Interrupção
+
+Pause a execução e consulte o usuário quando:
+
+- Os requisitos entrarem em conflito com a especificação existente.
+- A correção exigir uma alteração que quebre a compatibilidade de uma API pública.
+- Ocorrerem três tentativas fracassadas para resolver o mesmo erro.

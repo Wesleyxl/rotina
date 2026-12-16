@@ -1,0 +1,68 @@
+---
+description: Fundamentos de segurança — segredos, separação de autenticação/autorização, validação, dependências
+globs: ['**/*']
+alwaysApply: true
+---
+
+# Fundamentos de Segurança
+
+## Objetivo
+
+Segurança básica para todas as camadas. Regras específicas da stack estendem isso em `security/020-*`.
+
+## Segredos
+
+**Nunca** inclua no código, logs, commits ou pacotes do cliente (client bundles):
+
+- Senhas, chaves de API, segredos JWT, strings de conexão de banco de dados com credenciais.
+- Utilize variáveis ​​de ambiente ou gerenciadores de segredos; `.env.example` deve conter apenas placeholders.
+
+```bash
+# .env.example — OK
+DATABASE_URL=postgresql://user:password@localhost:5432/app
+JWT_SECRET=your-secret-here-min-32-chars
+```
+
+## Modelo de Autenticação e Autorização
+
+- **Autenticação** — quem é o usuário (token/sessão).
+- **Autorização** — o que ele pode fazer (papéis/roles, políticas).
+- Nunca confie em papéis ou flags de administrador enviados pelo cliente — valide no servidor.
+- Reutilize middlewares/guards de autenticação existentes; não implemente criptografia personalizada.
+
+## Validação de Entrada
+
+Toda entrada externa deve ser validada na fronteira da aplicação:
+
+- Corpo da requisição HTTP, query params, parâmetros de rota, cabeçalhos.
+- Webhooks, uploads de arquivos, submissões de formulários.
+
+Prefira a biblioteca de validação do projeto (Zod, Joi, class-validator). Rejeite campos desconhecidos quando o modo estrito for o padrão do projeto.
+
+## Prevenção de Injeção
+
+- SQL: consultas parametrizadas / ORM — nunca concatene strings com a entrada do usuário.
+- Shell: evite `exec` com strings do usuário; utilize APIs seguras.
+- HTML: faça o escape da saída; utilize renderização segura do framework.
+
+## Erros e Respostas
+
+O cliente recebe mensagens genéricas; detalhes internos vão apenas para logs seguros.
+
+```json
+{ "error": { "code": "INTERNAL_ERROR", "message": "Something went wrong" } }
+```
+
+Nunca exponha: stack traces, erros de SQL, caminhos de arquivos, nomes de tabelas.
+
+## Dependências
+
+- Prefira algoritmos de criptografia consolidados (bcrypt, Argon2) — nunca use MD5/SHA1 para senhas.
+- Nunca implemente algoritmos de criptografia ou hashing personalizados.
+- Reutilize as bibliotecas de segurança do projeto antes de adicionar novas. ## Checklist de Segurança por Padrão
+
+Antes de lançar uma funcionalidade, pergunte:
+
+1. Ela pode vazar dados sem autenticação?
+2. Pode ser utilizada de forma abusiva em larga escala (precisa de limitação de taxa/rate limiting)?
+3. O que é registrado nos logs — há alguma informação de identificação pessoal (PII)?

@@ -1,0 +1,50 @@
+---
+description: Client-side security — XSS, storage, tokens, and CSP basics
+globs: ['**/*.{tsx,jsx,vue,svelte,html}', '**/frontend/**', '**/app/**', '**/src/components/**']
+alwaysApply: false
+---
+
+# Client Security (Frontend)
+
+## Purpose
+
+Frontend complements server security — never replaces it.
+
+## Non-Negotiables
+
+- All authorization decisions **must** be enforced on the server.
+- Never embed server-only API keys in client bundles (`NEXT_PUBLIC_*` is public).
+- Re-validate all form input on the server.
+
+## Token Storage
+
+| Strategy | XSS risk | CSRF risk | Notes |
+|----------|----------|-----------|-------|
+| httpOnly cookie | Lower | Needs CSRF protection | Preferred when project supports |
+| memory only | Lower | Lower | Good for SPAs with refresh flow |
+| localStorage | **High** | Lower | Avoid for sensitive tokens unless project standard |
+
+Follow the project's established auth pattern — do not switch without explicit approval.
+
+## XSS Prevention
+
+- Avoid `dangerouslySetInnerHTML` without sanitization (DOMPurify or equivalent).
+- Never interpolate user input into `eval`, `innerHTML`, or dynamic scripts.
+- Use framework escaping by default.
+
+## Sensitive Data in UI
+
+- Mask PII in logs and dev tools output.
+- Clear sensitive form state on unmount when appropriate.
+- Do not persist secrets in sessionStorage indefinitely.
+
+## Headers & CSP
+
+When configuring frontend server (Next.js, Vite preview, etc.):
+
+- Prefer strict CSP where feasible.
+- Use `rel=noopener noreferrer` on external links with `target=_blank`.
+
+## Rate Limiting
+
+Client-side throttling is UX only — real protection lives on the API.

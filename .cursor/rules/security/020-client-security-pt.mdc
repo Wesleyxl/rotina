@@ -1,0 +1,316 @@
+---
+description: Segurança no lado do cliente — XSS, tokens, cookies, CSP, URLs, mensagens entre janelas e dados sensíveis
+globs:
+  [
+    '**/*.{tsx,jsx,vue,svelte,html}',
+    '**/frontend/**',
+    '**/app/**',
+    '**/src/**',
+    '**/public/**',
+  ]
+alwaysApply: false
+---
+
+# Segurança do Cliente (Frontend)
+
+## Objetivo
+
+O frontend complementa a segurança do servidor, mas nunca a substitui.
+
+Considere todo valor recebido pelo cliente como não confiável, incluindo:
+
+- Dados de formulários;
+- Parâmetros da URL;
+- Valores de `localStorage` e `sessionStorage`;
+- Respostas de APIs;
+- Conteúdo vindo de CMS;
+- Dados recebidos via `postMessage`;
+- Informações inseridas no DOM por bibliotecas de terceiros;
+- Dados presentes em cookies acessíveis ao JavaScript;
+- Configurações remotas e respostas de serviços externos.
+
+## Requisitos obrigatórios
+
+- Todas as decisões de autenticação e autorização devem ser aplicadas no servidor.
+- Nunca confie em roles, permissões, flags, IDs ou valores controlados pelo cliente.
+- Revalide, normalize e valide todas as entradas no servidor.
+- A validação no cliente deve ser tratada apenas como recurso de UX.
+- Nunca inclua segredos, chaves privadas ou credenciais exclusivas do servidor no bundle do cliente.
+- Considere variáveis como `NEXT_PUBLIC_*`, `VITE_*` e equivalentes como públicas.
+- Não use o frontend para ocultar funcionalidades que o servidor não protege.
+- Não registre tokens, cookies, senhas, PII ou respostas sensíveis em logs.
+- Não exponha dados sensíveis em mensagens de erro, parâmetros de URL ou nomes de arquivos.
+- Não use o cliente como única camada de rate limiting, autorização, validação ou proteção contra abuso.
+- Não desative proteções de segurança apenas para fazer testes passarem.
+
+## Armazenamento de tokens
+
+Siga o padrão de autenticação estabelecido pelo projeto. Não o altere sem aprovação explícita.
+
+| Estratégia        | Risco de XSS   | Risco de CSRF                                | Observações                               |
+| ----------------- | -------------- | -------------------------------------------- | ----------------------------------------- |
+| Cookie `HttpOnly` | Menor          | Requer proteção contra CSRF quando aplicável | Preferível quando suportado pelo projeto  |
+| Apenas memória    | Menor          | Menor                                        | Adequado para SPAs com fluxo de renovação |
+| `sessionStorage`  | Alto           | Menor                                        | Evite para tokens sensíveis               |
+| `localStorage`    | **Muito alto** | Menor                                        | Evite para tokens sensíveis               |
+
+### Cookies
+
+Ao usar cookies para autenticação:
+
+- Use `HttpOnly` para impedir acesso pelo JavaScript quando o token não precisar ser lido no cliente.
+- Use `Secure` em produção para permitir o envio apenas por HTTPS.
+- Configure `SameSite` de acordo com o fluxo da aplicação.
+- Avalie e implemente proteção contra CSRF quando necessário.
+- Não considere `SameSite` como a única proteção sem analisar o fluxo completo.
+- Garanta expiração, renovação, revogação e invalidação da sessão no servidor.
+- Não armazene tokens de acesso em cookies acessíveis por JavaScript sem uma justificativa documentada.
+- Não inclua dados sensíveis desnecessários no conteúdo do cookie.
+- Limpe o estado local relacionado à autenticação após logout, expiração ou troca de usuário.
+
+### `localStorage` e `sessionStorage`
+
+Ao usar armazenamento do navegador:
+
+- Armazene somente dados não sensíveis quando possível.
+- Nunca considere esses mecanismos seguros contra XSS.
+- Nunca armazene senhas.
+- Evite armazenar tokens de acesso ou refresh tokens.
+- Remova os dados quando deixarem de ser necessários.
+- Não persista tokens indefinidamente.
+- Evite armazenar PII, credenciais ou respostas completas de APIs.
+- Limpe dados relacionados ao usuário após logout.
+- Não mantenha segredos em `sessionStorage` por mais tempo que o necessário.
+
+## Prevenção de XSS
+
+- Prefira sempre o mecanismo de escape padrão do framework.
+- Evite `dangerouslySetInnerHTML`, `v-html`, `{@html}`, `innerHTML`, `outerHTML` e APIs equivalentes.
+- Quando HTML for indispensável, higienize-o com uma biblioteca aprovada, como DOMPurify, usando configuração restritiva.
+- Não use `eval`, `new Function`, scripts dinâmicos ou execução de código recebido do usuário.
+- Nunca interpole entradas do usuário em:
+  - HTML;
+  - JavaScript;
+  - CSS;
+  - atributos de eventos;
+  - URLs;
+  - seletores;
+  - expressões dinâmicas;
+  - templates executáveis.
+- Nunca insira diretamente valores não confiáveis no DOM.
+- Não confie em filtros baseados apenas em substituição de strings.
+- Não permita que conteúdo vindo de CMS ou APIs seja tratado automaticamente como HTML confiável.
+- Revise componentes que recebem propriedades capazes de alterar HTML, URLs ou estilos.
+
+## URLs, links e redirecionamentos
+
+Valide e normalize URLs antes de renderizá-las ou utilizá-las.
+
+Não permita protocolos arbitrários, incluindo:
+
+- `javascript:`;
+- `data:`;
+- `vbscript:`;
+- Outros esquemas não esperados pela aplicação.
+
+Ao aceitar URLs fornecidas pelo usuário:
+
+- Prefira uma lista permitida de protocolos, como `https:` e, quando necessário, `http:`.
+- Prefira uma lista permitida de hosts.
+- Valide o destino antes de realizar redirecionamentos.
+- Nunca construa redirecionamentos diretamente com valores externos sem validação.
+- Evite vulnerabilidades de open redirect.
+- Não inclua tokens, senhas ou dados pessoais em query strings.
+- Não use URLs externas para transportar informações sensíveis sem necessidade.
+
+Para links externos com `target="_blank"`, use:
+
+```html
+rel="noopener noreferrer"
+```
+
+## Conteúdo remoto e scripts de terceiros
+
+- Carregue scripts de terceiros somente quando forem necessários e aprovados.
+- Avalie o risco de analytics, widgets, pixels, CDNs e bibliotecas externas.
+- Restrinja as origens permitidas para scripts, imagens, fontes e conexões.
+- Use Subresource Integrity (`integrity` e `crossorigin`) quando aplicável.
+- Não injete scripts recebidos de APIs, CMS ou configurações remotas.
+- Evite dependências abandonadas, sem manutenção ou sem origem confiável.
+- Revise alterações em dependências que tenham acesso ao DOM, à rede ou ao armazenamento local.
+- Não conceda permissões excessivas a scripts de terceiros.
+- Remova scripts, pacotes e integrações que não sejam mais necessários.
+- Não carregue recursos remotos por HTTP em aplicações servidas por HTTPS.
+
+## `postMessage` e comunicação entre janelas
+
+Ao usar `postMessage`:
+
+- Valide rigorosamente `event.origin`.
+- Não use `'*'` como origem de destino quando uma origem específica puder ser usada.
+- Valide o formato, o tipo e o conteúdo de `event.data`.
+- Nunca aceite comandos sensíveis sem autenticação e autorização adicionais.
+- Não envie tokens, credenciais ou dados pessoais desnecessários entre janelas, abas ou iframes.
+- Não confie apenas no conteúdo da mensagem para identificar o remetente.
+- Verifique a origem antes de processar qualquer mensagem.
+- Evite permitir que mensagens controlem navegação, execução de código ou alterações de estado sem validação adicional.
+
+## Dados sensíveis na interface
+
+- Mascare PII, tokens e identificadores em logs e ferramentas de desenvolvimento.
+- Não coloque segredos em:
+  - HTML renderizado;
+  - atributos `data-*`;
+  - comentários;
+  - estado global;
+  - mensagens de erro;
+  - URLs;
+  - arquivos públicos;
+  - mapas de código publicados;
+  - títulos ou textos visíveis na interface.
+- Limpe o estado sensível de formulários ao desmontar o componente, quando apropriado.
+- Evite manter senhas, tokens ou dados financeiros no estado por mais tempo que o necessário.
+- Desabilitar o preenchimento automático não é uma proteção suficiente para senhas.
+- Considere cache, histórico do navegador, screenshots e acessibilidade ao exibir informações sensíveis.
+- Não exiba dados de um usuário quando outro usuário assumir a mesma sessão no navegador.
+- Evite colocar dados sensíveis em notificações, tooltips, logs do cliente ou mensagens de erro.
+- Utilize dados sintéticos em desenvolvimento e testes sempre que possível.
+
+## CSP e headers de segurança
+
+A Content Security Policy deve ser configurada no servidor, proxy ou plataforma de hospedagem, e não apenas no código do frontend.
+
+Quando viável:
+
+- Use uma CSP restritiva baseada em nonce ou hash.
+- Evite `unsafe-inline`.
+- Evite `unsafe-eval`.
+- Não use `*` como origem quando uma origem específica puder ser definida.
+- Restrinja scripts, estilos, imagens, fontes, conexões e frames às origens necessárias.
+- Use `frame-ancestors` para impedir incorporação indevida.
+- Configure `frame-src` somente quando iframes forem realmente necessários.
+- Avalie `require-trusted-types-for 'script'` em aplicações compatíveis.
+- Não considere apenas a existência de uma CSP como prova de segurança.
+- Revise periodicamente as origens permitidas na política.
+- Prefira `Content-Security-Policy-Report-Only` inicialmente ao introduzir uma política que possa causar incompatibilidades.
+
+Exemplo de política inicial, que deve ser adaptada ao projeto:
+
+```text
+default-src 'self';
+script-src 'self' 'nonce-';
+style-src 'self' 'nonce-';
+img-src 'self' data: https:;
+font-src 'self' https:;
+connect-src 'self' https://api.exemplo.com;
+object-src 'none';
+base-uri 'self';
+frame-ancestors 'none';
+form-action 'self';
+upgrade-insecure-requests;
+```
+
+Avalie também os seguintes headers no servidor:
+
+- `Strict-Transport-Security`;
+- `X-Content-Type-Options`;
+- `Referrer-Policy`;
+- `Permissions-Policy`;
+- `Content-Security-Policy`;
+- `Cross-Origin-Opener-Policy`;
+- `Cross-Origin-Resource-Policy`.
+
+Não dependa de headers obsoletos como substitutos para uma CSP adequada.
+
+## Formulários e requisições
+
+- Faça validação no cliente apenas para melhorar a UX.
+- A validação efetiva deve ocorrer no servidor.
+- Normalize entradas antes de utilizá-las.
+- Não inclua credenciais, tokens ou dados pessoais em query strings.
+- Não envie dados sensíveis para endpoints de terceiros sem necessidade e consentimento.
+- Garanta que métodos que alteram estado estejam protegidos contra CSRF quando aplicável.
+- Não dependa de throttling no cliente para impedir abuso.
+- Rate limiting, detecção de abuso e bloqueios devem existir na API ou em infraestrutura confiável.
+- Trate respostas de erro sem exibir dados internos.
+- Não renderize diretamente mensagens de erro fornecidas pelo servidor sem escape.
+- Não permita que o cliente escolha livremente IDs, roles, permissões ou recursos aos quais terá acesso.
+- Verifique no servidor se o usuário possui autorização para cada operação.
+
+## CORS e comunicação com APIs
+
+- CORS deve ser configurado no servidor, não usado como mecanismo de autorização no cliente.
+- Não use `Access-Control-Allow-Origin: *` quando credenciais forem necessárias.
+- Permita somente origens conhecidas e necessárias.
+- Restrinja métodos e headers permitidos.
+- Avalie cuidadosamente o uso de `Access-Control-Allow-Credentials`.
+- Não confunda CORS com proteção contra CSRF.
+- Não exponha endpoints internos ou administrativos para origens públicas sem necessidade.
+- Não trate uma requisição bloqueada pelo navegador como prova de que a API está protegida.
+
+## Cache, service workers e logout
+
+- Não faça cache de páginas ou respostas que contenham dados sensíveis sem necessidade.
+- Revise o comportamento de service workers, caches do navegador e rotas pré-carregadas.
+- Remova dados sensíveis de caches quando o usuário sair.
+- Após logout:
+  - invalide a sessão no servidor;
+  - limpe o estado global;
+  - remova dados locais relacionados ao usuário;
+  - limpe caches aplicáveis;
+  - encerre conexões ou subscriptions;
+  - impeça que dados antigos sejam exibidos.
+- Evite deixar dados de um usuário disponíveis quando outro usuário assumir a mesma sessão no navegador.
+- Considere o comportamento de abas abertas, histórico, back-forward cache e restauração automática de páginas.
+
+## Limitação de taxa e abuso
+
+O throttling e o debounce no lado do cliente servem apenas para melhorar a experiência do usuário.
+
+A proteção real deve existir na API ou em infraestrutura confiável, incluindo:
+
+- Rate limiting;
+- Controle de tentativas de login;
+- Bloqueio de abuso;
+- Validação de sessão;
+- Detecção de automação;
+- Limites por usuário, IP ou dispositivo, quando apropriado;
+- Auditoria e monitoramento de eventos suspeitos.
+
+Nunca trate a desabilitação de um botão ou a limitação de chamadas no navegador como uma barreira de segurança.
+
+## Segurança operacional
+
+- Não desative proteções de segurança para fazer testes passarem.
+- Não ignore alertas de dependências sem registrar a justificativa.
+- Não use dados reais em ambientes de desenvolvimento ou testes quando dados sintéticos forem suficientes.
+- Não publique mapas de código com informações sensíveis sem avaliar o risco.
+- Não deixe chaves, tokens ou credenciais em arquivos públicos.
+- Revise configurações de build que possam expor variáveis de ambiente.
+- Verifique se mensagens de debug não são enviadas para produção.
+- Remova endpoints de teste e funcionalidades administrativas antes da publicação.
+- Não confie em comentários, nomes de variáveis ou elementos ocultos como mecanismos de segurança.
+
+## Testes obrigatórios
+
+Adicione testes para:
+
+- Renderização de conteúdo não confiável;
+- Uso de `dangerouslySetInnerHTML`, `v-html`, `{@html}` e APIs equivalentes;
+- URLs com protocolos perigosos;
+- Redirecionamentos externos;
+- Open redirects;
+- Validação de origem em `postMessage`;
+- Comunicação com iframes e janelas;
+- Logout e limpeza de sessão;
+- Troca de usuário no mesmo navegador;
+- Limpeza de `localStorage`, `sessionStorage` e caches;
+- Permissões negadas pelo servidor;
+- Tentativas de alteração de IDs, roles ou permissões no cliente;
+- Tratamento de mensagens de erro fornecidas pela API;
+- Carregamento de scripts de terceiros;
+- Aplicação e compatibilidade da CSP;
+- Uso incorreto de credenciais em requisições;
+- Proteção contra CSRF quando aplicável;
+- Configurações de CORS;
+- Exposição de dados sensíveis em logs, URLs e mensagens da interface.

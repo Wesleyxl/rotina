@@ -1,0 +1,47 @@
+---
+description: Consultar e atualizar o plano de desenvolvimento em todo trabalho de implementação
+globs: ['**/*']
+alwaysApply: true
+---
+
+# Plano de desenvolvimento
+
+## Purpose
+
+Manter o avanço do Meu Planner num único rastreador, lido antes de implementar e atualizado ao fechar trabalho.
+
+## Fonte
+
+- Rastreador: `.cursor/wiki/plano-de-desenvolvimento.md`
+- Spec: `.cursor/wiki/planner.md`
+
+A spec define o requisito. O rastreador registra execução. Se divergirem, seguir a spec e anotar a decisão no registro da etapa.
+
+## Antes de implementar
+
+1. Ler o topo do rastreador (status geral, foco atual, decisões fechadas).
+2. Ler a etapa em foco, ou a etapa que o usuário pediu.
+3. Se a tarefa alterar regra de negócio, ler também a seção correspondente de `planner.md`.
+4. Limitar o diff a essa etapa. Não antecipar fase futura com tela ou integração que pareça funcionar.
+
+## Ao avançar
+
+Status válidos: `pendente`, `em andamento`, `feito`, `bloqueado`.
+
+- Ao começar: marcar a etapa `em andamento`, com a data, e atualizar `Foco atual` e `Última atualização`.
+- Ao concluir um item: marcar `[x]` e acrescentar uma linha no registro da etapa (data, o que ficou pronto, como foi verificado).
+- Ao fechar a etapa: status `feito`, limitações reais e o próximo foco.
+- Não marcar `feito` sem o critério da etapa. Teste ou build exigido precisa ter rodado.
+- Fases 2 a 5 só ganham subtarefas quando a fase anterior estiver `feito`.
+
+## Examples
+
+```md
+Status: em andamento
+
+- [x] React Router com as rotas do shell
+
+Registro:
+
+- 2026-12-14 — Rotas vazias navegáveis. Verificado no `npm run dev`.
+```
